@@ -16,17 +16,14 @@ jobs:
           gradle-version: 8.9
       - name: Projeyi zipten ac ve ikonu hazirla
         run: |
-          sudo apt-get update
-          sudo apt-get install -y imagemagick
-          Z=$(ls *.zip 2>/dev/null | head -1)
-          if [ -z "$Z" ]; then echo 'HATA: depoda zip yok'; exit 1; fi
-          echo "Bulunan zip: $Z"
+          Z=HavaDurumu.zip
+          if [ ! -f "$Z" ]; then echo 'HATA: depoda HavaDurumu.zip yok. Kod sekmesinden HavaDurumu.zip yukle.'; exit 1; fi
           unzip -q "$Z" -d proj
-          cd proj/FurkanMusics
+          cd proj/HavaDurumu
           if [ -f ../../icon.png ]; then
             cp ../../icon.png /tmp/icon.png
           else
-            convert -size 512x512 radial-gradient:'#7C5CFF-#14141F' /tmp/icon.png
+            convert -size 512x512 gradient:'#1E7BFF-#8FD3FF' -fill '#FFD84D' -draw 'circle 360,160 360,250' -fill white -draw 'ellipse 220,360 150,70 0,360' -draw 'circle 170,330 170,390' -draw 'circle 270,310 270,390' /tmp/icon.png
           fi
           for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
             n=${d%%:*}; s=${d##*:}
@@ -35,9 +32,9 @@ jobs:
           done
       - name: Derle
         run: |
-          cd proj/FurkanMusics
+          cd proj/HavaDurumu
           gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: FurkanMusics-apk
-          path: proj/FurkanMusics/app/build/outputs/apk/debug/*.apk
+          name: HavaDurumu-apk
+          path: proj/HavaDurumu/app/build/outputs/apk/debug/*.apk
