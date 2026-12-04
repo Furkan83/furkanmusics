@@ -14,26 +14,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-      - name: Projeyi zipten ac ve ikonu hazirla
+      - name: Projeyi zipten ac
         run: |
           Z=HavaDurumu.zip
           if [ ! -f "$Z" ]; then echo 'HATA: depoda HavaDurumu.zip yok. Kod sekmesinden HavaDurumu.zip yukle.'; exit 1; fi
           unzip -q "$Z" -d proj
-          cd proj/HavaDurumu
-          if command -v magick >/dev/null 2>&1; then IM=magick
-          elif command -v convert >/dev/null 2>&1; then IM=convert
-          else sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; IM=convert; fi
-          echo "ImageMagick komutu: $IM"
-          if [ -f ../../icon.png ]; then
-            cp ../../icon.png /tmp/icon.png
-          else
-            $IM -size 512x512 gradient:'#1E7BFF-#8FD3FF' -fill '#FFD84D' -draw 'circle 360,160 360,250' -fill white -draw 'ellipse 220,360 150,70 0,360' -draw 'circle 170,330 170,390' -draw 'circle 270,310 270,390' /tmp/icon.png
-          fi
-          for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            n=${d%%:*}; s=${d##*:}
-            mkdir -p app/src/main/res/mipmap-$n
-            $IM /tmp/icon.png -resize ${s}x${s}! app/src/main/res/mipmap-$n/ic_launcher.png
-          done
       - name: Derle
         run: |
           cd proj/HavaDurumu
