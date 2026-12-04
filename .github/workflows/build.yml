@@ -16,6 +16,8 @@ jobs:
           gradle-version: 8.9
       - name: Projeyi zipten ac ve ikonu hazirla
         run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           Z=$(ls *.zip 2>/dev/null | head -1)
           if [ -z "$Z" ]; then echo 'HATA: depoda zip yok'; exit 1; fi
           echo "Bulunan zip: $Z"
