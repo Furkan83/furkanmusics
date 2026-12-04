@@ -16,8 +16,10 @@ jobs:
           gradle-version: 8.9
       - name: Projeyi zipten ac
         run: |
-          Z=HavaDurumu.zip
-          if [ ! -f "$Z" ]; then echo 'HATA: depoda HavaDurumu.zip yok. Kod sekmesinden HavaDurumu.zip yukle.'; exit 1; fi
+          Z=$(ls HavaDurumu*.zip 2>/dev/null | grep -E '\([0-9]+\)' | sed -E 's/.*\(([0-9]+)\).*/\1 &/' | sort -n | tail -1 | cut -d' ' -f2-)
+          if [ -z "$Z" ]; then Z=HavaDurumu.zip; fi
+          if [ ! -f "$Z" ]; then echo 'HATA: depoda HavaDurumu zip dosyasi yok.'; exit 1; fi
+          echo "Kullanilan zip: $Z"
           unzip -q "$Z" -d proj
       - name: Derle
         run: |
