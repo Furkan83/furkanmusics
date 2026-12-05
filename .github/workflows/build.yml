@@ -5,7 +5,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -o nota.zip -d proje
+        with:
+          fetch-depth: 0
+      - name: En son yuklenen zip'i ac
+        run: |
+          ZIP=""
+          while IFS= read -r f; do
+            if [ -n "$f" ] && [ -f "$f" ]; then ZIP="$f"; break; fi
+          done < <(git -c core.quotepath=false log --diff-filter=AMR --name-only --pretty=format: -- '*.zip')
+          if [ -z "$ZIP" ]; then echo "Depoda zip dosyasi yok"; exit 1; fi
+          echo "Kullanilan dosya: $ZIP"
+          unzip -o "$ZIP" -d proje
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
