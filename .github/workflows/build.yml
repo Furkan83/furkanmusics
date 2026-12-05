@@ -1,61 +1,20 @@
-name: APK Build
-
-on:
-  push:
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
+name: APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      - run: unzip -o nota.zip -d proje
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - uses: subosito/flutter-action@v2
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          flutter-version: '3.27.4'
-          channel: stable
-          cache: true
-
-      - name: Proje klasorunu bul
-        id: find
-        run: |
-          for z in *.zip; do [ -f "$z" ] && unzip -o -q "$z"; done || true
-          P=$(find . -name pubspec.yaml -not -path "./app_build/*" | head -1)
-          if [ -z "$P" ]; then
-            echo "pubspec.yaml bulunamadi"
-            ls -R | head -50
-            exit 1
-          fi
-          echo "dir=$(dirname "$P")" >> "$GITHUB_OUTPUT"
-
-      - name: Android projesini olustur
-        run: |
-          flutter create --org com.furkan --project-name ig_viewer --platforms=android app_build
-          cp "${{ steps.find.outputs.dir }}/pubspec.yaml" app_build/pubspec.yaml
-          rm -rf app_build/lib app_build/test
-          cp -r "${{ steps.find.outputs.dir }}/lib" app_build/lib
-
-      - name: APK derle
-        working-directory: app_build
-        run: |
-          flutter pub get
-          flutter build apk --release
-
+          gradle-version: '8.7'
+      - run: gradle -p proje assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: app_build/build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Release olustur
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ github.run_number }}
-          files: app_build/build/app/outputs/flutter-apk/app-release.apk
+          name: NotaStudio-apk
+          path: proje/app/build/outputs/apk/debug/app-debug.apk
