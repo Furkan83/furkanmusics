@@ -7,6 +7,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Proje klasörünü bul
+        run: |
+          F=$(grep -rl "com.kivilcim.app" --include=capacitor.config.json . | grep -v node_modules | head -1)
+          if [ -z "$F" ]; then echo "capacitor.config.json bulunamadi"; exit 1; fi
+          echo "APP_DIR=$(dirname "$F")" >> $GITHUB_ENV
+          echo "Bulundu: $(dirname "$F")"
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -15,11 +21,16 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: npm install
+        working-directory: ${{ env.APP_DIR }}
       - run: npx cap add android
+        working-directory: ${{ env.APP_DIR }}
       - run: npx capacitor-assets generate --android
+        working-directory: ${{ env.APP_DIR }}
       - run: npx cap sync android
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: ${{ env.APP_DIR }}
+      - run: chmod +x gradlew && ./gradlew assembleDebug
+        working-directory: ${{ env.APP_DIR }}/android
       - uses: actions/upload-artifact@v4
         with:
           name: kivilcim-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
