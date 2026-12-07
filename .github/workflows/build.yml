@@ -1,46 +1,36 @@
 name: APK
-on:
-  push:
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Zip'i bul ve ac
         run: |
-          mkdir -p /tmp/app
-          find . -name "*.zip" -not -path "*/node_modules/*" -print0 | while IFS= read -r -d '' z; do
-            if unzip -p "$z" '*capacitor.config.json' 2>/dev/null | grep -q "com.kivilcim.app"; then
-              echo "Zip bulundu: $z"
-              unzip -o -q "$z" -d /tmp/app
-            fi
-          done
-          F=$(find /tmp/app -name capacitor.config.json -not -path "*/node_modules/*" -not -path "*__MACOSX*" | head -1)
-          if [ -z "$F" ]; then
-            F=$(grep -rl "com.kivilcim.app" --include=capacitor.config.json . | grep -v node_modules | head -1)
-          fi
-          if [ -z "$F" ]; then echo "Kivilcim projesi bulunamadi"; exit 1; fi
-          echo "APP_DIR=$(cd "$(dirname "$F")" && pwd)" >> $GITHUB_ENV
-          echo "Proje: $(dirname "$F")"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+          ZIP=$(git -c core.quotepath=false log --diff-filter=AM --name-only --pretty=format: -- '*.zip' | while IFS= read -r f; do [ -f "$f" ] && echo "$f" && break; done)
+          if [ -z "$ZIP" ]; then echo "Depoda zip yok"; exit 1; fi
+          echo "Acilan zip: $ZIP"
+          unzip -q -o "$ZIP" -d /tmp/acik
+          DOSYA=$(find /tmp/acik -name 'settings.gradle*' | head -n 1)
+          if [ -z "$DOSYA" ]; then echo "Zipte Android projesi yok"; exit 1; fi
+          echo "PROJE=$(dirname "$DOSYA")" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - run: npm install
-        working-directory: ${{ env.APP_DIR }}
-      - run: npx cap add android
-        working-directory: ${{ env.APP_DIR }}
-      - run: npx capacitor-assets generate --android
-        working-directory: ${{ env.APP_DIR }}
-      - run: npx cap sync android
-        working-directory: ${{ env.APP_DIR }}
-      - run: chmod +x gradlew && ./gradlew assembleDebug
-        working-directory: ${{ env.APP_DIR }}/android
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: APK yap
+        run: cd "$PROJE" && gradle assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
-          name: kivilcim-apk
-          path: ${{ env.APP_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
+          name: apk
+          path: ${{ env.PROJE }}/app/build/outputs/apk/debug/*.apk
