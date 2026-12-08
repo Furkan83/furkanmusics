@@ -1,36 +1,66 @@
-name: APK
-on: [push, workflow_dispatch]
+name: APK Yap
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Zip'i bul ve ac
-        run: |
-          ZIP=$(git -c core.quotepath=false log --diff-filter=AM --name-only --pretty=format: -- '*.zip' | while IFS= read -r f; do [ -f "$f" ] && echo "$f" && break; done)
-          if [ -z "$ZIP" ]; then echo "Depoda zip yok"; exit 1; fi
-          echo "Acilan zip: $ZIP"
-          unzip -q -o "$ZIP" -d /tmp/acik
-          DOSYA=$(find /tmp/acik -name 'settings.gradle*' | head -n 1)
-          if [ -z "$DOSYA" ]; then echo "Zipte Android projesi yok"; exit 1; fi
-          echo "PROJE=$(dirname "$DOSYA")" >> "$GITHUB_ENV"
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: 21
+      - uses: actions/setup-node@v4
         with:
-          gradle-version: '8.7'
+          node-version: 20
 
-      - name: APK yap
-        run: cd "$PROJE" && gradle assembleDebug
+      - name: Zip'i aç ve APK yap
+        run: |
+          set -e
+          ZIP=$(ls -t *.zip | head -1)
+          echo "Zip: $ZIP"
+          rm -rf /tmp/p && mkdir /tmp/p
+          unzip -q "$ZIP" -d /tmp/p
+          rm -rf /tmp/p/__MACOSX
+          cd /tmp/p
+          # tek klasörün içine sarılmışsa içeri gir
+          while [ "$(ls -A | wc -l)" = "1" ] && [ -d "$(ls -A | head -1)" ]; do
+            cd "$(ls -A | head -1)"
+          done
+          echo "Proje: $(pwd)"; ls
+
+          if [ -f gradlew ] || [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
+            echo "TUR: Android Gradle"
+            [ -f gradlew ] && chmod +x gradlew && ./gradlew assembleDebug --no-daemon || gradle assembleDebug --no-daemon
+          elif [ -f package.json ] && grep -q "@capacitor/android" package.json; then
+            echo "TUR: Capacitor"
+            npm install
+            [ -d android ] || npx cap add android
+            npx cap sync android
+            cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          elif [ -f index.html ] || [ -f www/index.html ] || [ -f dist/index.html ]; then
+            echo "TUR: Düz web"
+            WEB=.
+            [ -f www/index.html ] && WEB=www
+            [ -f dist/index.html ] && WEB=dist
+            mkdir -p /tmp/w && cp -r $WEB/. /tmp/w/
+            mkdir /tmp/app && cd /tmp/app
+            npm init -y >/dev/null
+            npm i @capacitor/core @capacitor/cli @capacitor/android
+            rm -rf www && mv /tmp/w www
+            npx cap init Uygulama com.benim.uygulama --web-dir www
+            npx cap add android
+            npx cap sync android
+            cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          else
+            echo "Proje türü anlaşılamadı (project.godot mu?)"; exit 1
+          fi
+          mkdir -p $GITHUB_WORKSPACE/out
+          find /tmp -name "*.apk" -path "*outputs*" -exec cp {} $GITHUB_WORKSPACE/out/ \;
 
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: ${{ env.PROJE }}/app/build/outputs/apk/debug/*.apk
+          path: out/*.apk
