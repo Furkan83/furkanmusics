@@ -62,7 +62,7 @@ jobs:
             echo "Proje türü anlaşılamadı (project.godot mu?)"; exit 1
           fi
           mkdir -p $GITHUB_WORKSPACE/out
-          find /tmp -name "*.apk" -path "*outputs*" -exec cp {} $GITHUB_WORKSPACE/out/ \;
+          find /tmp/app /tmp/p -name "*.apk" -path "*outputs*" -exec cp {} $GITHUB_WORKSPACE/out/ \; 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         with:
