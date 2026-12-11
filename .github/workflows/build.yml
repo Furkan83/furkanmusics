@@ -1,8 +1,5 @@
-name: APK Yap
-on:
-  push:
-  workflow_dispatch:
-
+name: JARVIS APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,60 +8,27 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
-      - uses: actions/setup-node@v4
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
         with:
-          node-version: 20
-
-      - name: Zip'i aç ve APK yap
+          flutter-version: '3.35.7'
+          channel: stable
+      - name: Projeyi hazırla
         run: |
-          set -e
-          fixkotlin() {
-            printf '\nconfigurations.all {\n  exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"\n  exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"\n}\n' >> android/app/build.gradle
-          }
-          ZIP=$(ls -t *.zip | head -1)
-          echo "Zip: $ZIP"
-          rm -rf /tmp/p && mkdir /tmp/p
-          unzip -q "$ZIP" -d /tmp/p
-          rm -rf /tmp/p/__MACOSX
-          cd /tmp/p
-          while [ "$(ls -A | wc -l)" = "1" ] && [ -d "$(ls -A | head -1)" ]; do
-            cd "$(ls -A | head -1)"
-          done
-          echo "Proje: $(pwd)"; ls
-
-          if [ -f gradlew ] || [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
-            echo "TUR: Android Gradle"
-            [ -f gradlew ] && chmod +x gradlew && ./gradlew assembleDebug --no-daemon || gradle assembleDebug --no-daemon
-          elif [ -f package.json ] && grep -q "@capacitor/android" package.json; then
-            echo "TUR: Capacitor"
-            npm install
-            [ -d android ] || npx cap add android
-            npx cap sync android
-            fixkotlin
-            cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-          elif [ -f index.html ] || [ -f www/index.html ] || [ -f dist/index.html ]; then
-            echo "TUR: Düz web"
-            WEB=.
-            [ -f www/index.html ] && WEB=www
-            [ -f dist/index.html ] && WEB=dist
-            mkdir -p /tmp/w && cp -r $WEB/. /tmp/w/
-            mkdir /tmp/app && cd /tmp/app
-            npm init -y >/dev/null
-            npm i @capacitor/core @capacitor/cli @capacitor/android
-            rm -rf www && mv /tmp/w www
-            npx cap init Uygulama com.benim.uygulama --web-dir www
-            npx cap add android
-            npx cap sync android
-            fixkotlin
-            cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-          else
-            echo "Proje türü anlaşılamadı (project.godot mu?)"; exit 1
-          fi
-          mkdir -p $GITHUB_WORKSPACE/out
-          find /tmp/app /tmp/p -name "*.apk" -path "*outputs*" -exec cp {} $GITHUB_WORKSPACE/out/ \; 2>/dev/null || true
-
+          unzip -o jarvis.zip -d src
+          flutter create --org com.jarvis --project-name jarvis --platforms android app
+          rm -rf app/test
+          cp -r src/lib src/pubspec.yaml app/
+          cp -r src/res/. app/android/app/src/main/res/
+          (cd app && python3 ../src/setup.py)
+          mkdir -p ~/.android
+          cp src/debug.keystore ~/.android/debug.keystore
+      - name: APK derle
+        run: |
+          cd app
+          flutter pub get
+          flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
-          name: apk
-          path: out/*.apk
+          name: JARVIS-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
