@@ -1,34 +1,21 @@
 name: APK
-on:
-  push:
-  workflow_dispatch:
-
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Zip'i aç
-        run: |
-          for z in SesAgi*.zip; do
-            if [ -f "$z" ]; then unzip -o "$z"; break; fi
-          done
-          test -f settings.gradle || { echo "SesAgi.zip repo ana dizininde yok"; exit 1; }
-
+      - name: Zip varsa aç
+        run: if [ -f TrigSynth.zip ]; then unzip -o TrigSynth.zip; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
+          java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
-
-      - name: APK derle
-        run: gradle assembleDebug --no-daemon
-
+          gradle-version: '8.9'
+      - run: gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: SesAgi-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: TrigSynth-apk
+          path: app/build/outputs/apk/debug/*.apk
