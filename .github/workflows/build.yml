@@ -6,6 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o dost.zip -d proje
+      - name: Ogrenilenleri APK'ya koy
+        run: if [ -f ogrenilen.zip ]; then unzip -o ogrenilen.zip -d proje/app/src/main/assets/hazir; fi
       - name: Ses kutuphanesini indir
         run: |
           mkdir -p proje/app/libs
@@ -20,5 +22,5 @@ jobs:
       - run: gradle -p proje assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Dost-v4
+          name: Dost-v6
           path: proje/app/build/outputs/apk/debug/app-debug.apk
