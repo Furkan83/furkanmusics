@@ -1,22 +1,24 @@
 name: APK
-on:
-  push:
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o dost.zip -d proje
+      - name: Ses kutuphanesini indir
+        run: |
+          mkdir -p proje/app/libs
+          curl -fL --retry 3 -o proje/app/libs/sherpa-onnx-1.13.4.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: '8.9'
       - run: gradle -p proje assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: dost-apk
+          name: Dost-v4
           path: proje/app/build/outputs/apk/debug/app-debug.apk
