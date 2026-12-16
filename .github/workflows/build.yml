@@ -8,10 +8,11 @@ jobs:
       - run: unzip -o dost.zip -d proje
       - name: Ogrenilenleri APK'ya koy
         run: if [ -f ogrenilen.zip ]; then unzip -o ogrenilen.zip -d proje/app/src/main/assets/hazir; fi
-      - name: Ses kutuphanesini indir
+      - name: Ses kutuphanesi ve ses paketi
         run: |
-          mkdir -p proje/app/libs
+          mkdir -p proje/app/libs proje/app/src/main/assets
           curl -fL --retry 3 -o proje/app/libs/sherpa-onnx-1.13.4.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar
+          curl -fL --retry 3 -o proje/app/src/main/assets/ses.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-tr_TR-dfki-medium.tar.bz2
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,5 +23,5 @@ jobs:
       - run: gradle -p proje assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Dost-v6
+          name: Dost-v7
           path: proje/app/build/outputs/apk/debug/app-debug.apk
