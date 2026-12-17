@@ -1,4 +1,4 @@
-Name: APK
+name: APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -6,12 +6,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o dost.zip -d proje
-      - name: Ogrenilenleri APK'ya koy
-        run: |
-          if [ -f ogrenilen.zip ]; then
-            mkdir -p proje/app/src/main/assets/hazir
-            unzip -o ogrenilen.zip -d proje/app/src/main/assets/hazir
-          fi
       - name: Ses kutuphanesi ve ses paketi
         run: |
           mkdir -p proje/app/libs proje/app/src/main/assets
@@ -27,5 +21,5 @@ jobs:
       - run: gradle -p proje assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: Dost-v7
+          name: Dost-v8
           path: proje/app/build/outputs/apk/debug/app-debug.apk
