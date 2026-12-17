@@ -1,4 +1,4 @@
-name: APK
+Name: APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -7,7 +7,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: unzip -o dost.zip -d proje
       - name: Ogrenilenleri APK'ya koy
-        run: if [ -f ogrenilen.zip ]; then unzip -o ogrenilen.zip -d proje/app/src/main/assets/hazir; fi
+        run: |
+          if [ -f ogrenilen.zip ]; then
+            mkdir -p proje/app/src/main/assets/hazir
+            unzip -o ogrenilen.zip -d proje/app/src/main/assets/hazir
+          fi
       - name: Ses kutuphanesi ve ses paketi
         run: |
           mkdir -p proje/app/libs proje/app/src/main/assets
