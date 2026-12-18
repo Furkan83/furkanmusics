@@ -34,11 +34,25 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Check project files
+      - name: Unpack ZIP if needed
         run: |
+          if [ ! -f lib/main.dart ]; then
+            for z in *.zip; do
+              if [ -f "$z" ]; then
+                echo "Aciliyor: $z"
+                unzip -o -q "$z" -d .
+              fi
+            done
+          fi
+          if [ ! -f pubspec.yaml ]; then
+            FOUND=$(find . -maxdepth 3 -name pubspec.yaml -not -path './.git/*' | head -n 1)
+            if [ -n "$FOUND" ]; then
+              cp -rf "$(dirname "$FOUND")"/. .
+            fi
+          fi
           if [ ! -f pubspec.yaml ] || [ ! -f lib/main.dart ]; then
-            echo "HATA: pubspec.yaml veya lib/main.dart repo ana dizininde yok."
-            echo "Zip'i repoya yuklemeden once icine cikarip dosyalari ana dizine koyun."
+            echo "HATA: pubspec.yaml veya lib/main.dart bulunamadi."
+            ls -la
             exit 1
           fi
           rm -f l10n.yaml
