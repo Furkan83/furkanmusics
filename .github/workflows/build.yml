@@ -31,11 +31,35 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Ensure Android project wrapper exists
+      - name: Unpack ZIP if uploaded directly and keep Kemik source
         run: |
+          if [ -f kemik_flutter_app.zip ] && [ ! -f lib/main.dart ]; then
+            unzip -o kemik_flutter_app.zip -d .
+          fi
+          if [ ! -f pubspec.yaml ]; then
+            FOUND=$(find . -maxdepth 2 -name pubspec.yaml | head -n 1)
+            if [ -n "$FOUND" ]; then
+              SRCDIR=$(dirname "$FOUND")
+              cp -rf "$SRCDIR"/* .
+            fi
+          fi
+          if [ ! -f lib/main.dart ]; then
+            echo "ERROR: lib/main.dart bulunamadi! Zip icerigini repo ana dizinine cikartip yukleyin."
+            exit 1
+          fi
+
+      - name: Ensure Android project wrapper exists without overwriting Kemik code
+        run: |
+          rm -rf /tmp/kemik_backup && mkdir -p /tmp/kemik_backup
+          for p in lib test assets pubspec.yaml analysis_options.yaml l10n.yaml android_custom; do
+            if [ -e "$p" ]; then
+              cp -rf "$p" /tmp/kemik_backup/
+            fi
+          done
           if [ ! -f android/gradlew ]; then
             flutter create --platforms=android --org=com.kemik.app --project-name=kemik .
           fi
+          cp -rf /tmp/kemik_backup/* .
           if [ -d android_custom ]; then
             cp -rf android_custom/* android/
           fi
@@ -46,6 +70,7 @@ jobs:
           if [ -f android/app/build.gradle.kts ]; then
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/g' android/app/build.gradle.kts
           fi
+          grep -q "KemikApp" lib/main.dart || (echo "ERROR: lib/main.dart Kemik uygulamasi degil!" && exit 1)
 
       - name: Install dependencies
         run: flutter pub get
