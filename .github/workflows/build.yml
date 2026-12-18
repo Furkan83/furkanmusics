@@ -47,11 +47,12 @@ jobs:
             echo "ERROR: lib/main.dart bulunamadi! Zip icerigini repo ana dizinine cikartip yukleyin."
             exit 1
           fi
+          rm -f l10n.yaml
 
       - name: Ensure Android project wrapper exists without overwriting Kemik code
         run: |
           rm -rf /tmp/kemik_backup && mkdir -p /tmp/kemik_backup
-          for p in lib test assets pubspec.yaml analysis_options.yaml l10n.yaml android_custom; do
+          for p in lib test assets pubspec.yaml analysis_options.yaml android_custom; do
             if [ -e "$p" ]; then
               cp -rf "$p" /tmp/kemik_backup/
             fi
@@ -60,6 +61,7 @@ jobs:
             flutter create --platforms=android --org=com.kemik.app --project-name=kemik .
           fi
           cp -rf /tmp/kemik_backup/* .
+          rm -f l10n.yaml
           if [ -d android_custom ]; then
             cp -rf android_custom/* android/
           fi
