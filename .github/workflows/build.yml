@@ -31,20 +31,22 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Unpack ZIP if uploaded directly and keep Kemik source
+      - name: Unpack latest ZIP and keep Kemik source
         run: |
-          if [ -f kemik_flutter_app.zip ] && [ ! -f lib/main.dart ]; then
-            unzip -o kemik_flutter_app.zip -d .
+          LATEST_ZIP=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+          if [ -n "$LATEST_ZIP" ]; then
+            echo "Unpacking: $LATEST_ZIP"
+            unzip -o "$LATEST_ZIP" -d .
           fi
           if [ ! -f pubspec.yaml ]; then
-            FOUND=$(find . -maxdepth 2 -name pubspec.yaml | head -n 1)
+            FOUND=$(find . -maxdepth 2 -name pubspec.yaml | head -n 1 || true)
             if [ -n "$FOUND" ]; then
               SRCDIR=$(dirname "$FOUND")
               cp -rf "$SRCDIR"/* .
             fi
           fi
           if [ ! -f lib/main.dart ]; then
-            echo "ERROR: lib/main.dart bulunamadi! Zip icerigini repo ana dizinine cikartip yukleyin."
+            echo "ERROR: lib/main.dart bulunamadi!"
             exit 1
           fi
           rm -f l10n.yaml
@@ -82,9 +84,6 @@ jobs:
 
       - name: Run unit and widget tests
         run: flutter test
-
-      # Signing note: add KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD
-      # to GitHub Secrets later and generate android/key.properties here.
 
       - name: Build release APK
         run: flutter build apk --release
