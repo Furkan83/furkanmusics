@@ -33,19 +33,39 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      - name: Projeyi bul (zip varsa ac)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            ZIP=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Zip bulundu, aciliyor: $ZIP"
+              unzip -qo "$ZIP" -d _extracted
+            fi
+          fi
+          SETTINGS=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "HATA: Repoda settings.gradle.kts veya proje zip dosyasi bulunamadi!"
+            ls -la
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SETTINGS")
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+          echo "Proje klasoru: $PROJ_DIR"
+
       - name: sherpa-onnx-1.13.4.aar indir (yoksa)
         run: |
-          mkdir -p app/libs
-          if [ ! -f app/libs/sherpa-onnx-1.13.4.aar ]; then
-            curl -L -o app/libs/sherpa-onnx-1.13.4.aar \
+          mkdir -p "$PROJ_DIR/app/libs"
+          if [ ! -f "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" ]; then
+            curl -L -o "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" \
               https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar
           fi
 
       - name: Debug APK derle
+        working-directory: ${{ env.PROJ_DIR }}
         run: gradle assembleDebug --no-daemon
 
       - name: APK dosyasini yukle
         uses: actions/upload-artifact@v4
         with:
           name: DostIkili-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
