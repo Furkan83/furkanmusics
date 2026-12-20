@@ -1,4 +1,4 @@
-name: Dost Ikili APK Build
+name: Build Deva APK
 
 on:
   push:
@@ -10,62 +10,51 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Kodu indir
+      - name: Repo dosyalarını indir
         uses: actions/checkout@v4
+
+      - name: Zip varsa otomatik çıkar
+        shell: bash
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -n "$ZIP_FILE" ]; then
+            echo "Bulunan zip açılıyor: $ZIP_FILE"
+            mkdir -p extracted_project
+            unzip -o "$ZIP_FILE" -d extracted_project
+            SETTINGS_PATH=$(find extracted_project -name "settings.gradle.kts" | head -n 1)
+            if [ -z "$SETTINGS_PATH" ]; then
+              echo "HATA: settings.gradle.kts zip içinde bulunamadı!"
+              exit 1
+            fi
+            PROJECT_DIR=$(dirname "$SETTINGS_PATH")
+            echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          else
+            SETTINGS_PATH=$(find . -maxdepth 2 -name "settings.gradle.kts" | head -n 1)
+            PROJECT_DIR=$(dirname "$SETTINGS_PATH")
+            echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          fi
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '17'
 
-      - name: Android SDK hazirla
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses || \
-            yes | "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" --licenses
-          ("$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0") || \
-            ("$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0")
-
-      - name: Gradle kur
+      - name: Gradle 8.7 kur
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.7'
 
-      - name: Projeyi bul (zip varsa ac)
+      - name: Android SDK lisanslarını onayla
         run: |
-          if [ ! -f settings.gradle.kts ]; then
-            ZIP=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-            if [ -n "$ZIP" ]; then
-              echo "Zip bulundu, aciliyor: $ZIP"
-              unzip -qo "$ZIP" -d _extracted
-            fi
-          fi
-          SETTINGS=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "HATA: Repoda settings.gradle.kts veya proje zip dosyasi bulunamadi!"
-            ls -la
-            exit 1
-          fi
-          PROJ_DIR=$(dirname "$SETTINGS")
-          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
-          echo "Proje klasoru: $PROJ_DIR"
-
-      - name: sherpa-onnx-1.13.4.aar indir (yoksa)
-        run: |
-          mkdir -p "$PROJ_DIR/app/libs"
-          if [ ! -f "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" ]; then
-            curl -L -o "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" \
-              https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar
-          fi
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Debug APK derle
-        working-directory: ${{ env.PROJ_DIR }}
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle assembleDebug --no-daemon
 
-      - name: APK dosyasini yukle
+      - name: APK dosyasını yükle
         uses: actions/upload-artifact@v4
         with:
-          name: DostIkili-debug
-          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          name: Deva-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
