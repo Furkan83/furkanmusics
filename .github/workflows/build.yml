@@ -1,78 +1,68 @@
-name: Dost Ikili v4 Build
+name: Build PsikoSI APK
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main, master ]
-  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Kodu indir
+      - name: Repo indir
         uses: actions/checkout@v4
+
+      - name: Zip ac ve proje klasorunu bul
+        run: |
+          set -e
+          mkdir -p _work
+          if [ -f "psikosi_v1.zip" ]; then
+            unzip -q -o "psikosi_v1.zip" -d _work
+          else
+            ZFILE=$(find . -maxdepth 2 -name "*psikosi*.zip" | head -n 1)
+            if [ -n "$ZFILE" ]; then
+              unzip -q -o "$ZFILE" -d _work
+            fi
+          fi
+          SETTINGS=$(find . _work -name "settings.gradle.kts" | head -n 1)
+          if [ -z "$SETTINGS" ]; then
+            echo "settings.gradle.kts bulunamadi!"
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SETTINGS")
+          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$PROJ_DIR/app/src/main/assets/hazir"
+          for f in ag512.bin ag256.bin ag.bin metin.txt; do
+            if [ -f "$f" ]; then
+              cp -f "$f" "$PROJ_DIR/app/src/main/assets/hazir/$f"
+              echo "Kopyalandi: $f"
+            fi
+          done
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
-      - name: Android SDK hazirla
+      - name: Android SDK 35 hazirla
         run: |
-          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses || \
-            yes | "$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" --licenses
-          ("$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0") || \
-            ("$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0")
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
 
-      - name: Gradle kur
+      - name: Gradle 8.9 kur
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: "8.9"
 
-      - name: Zip ac ve disardaki egitim dosyalarini ekle
-        run: |
-          ZIP=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
-          if [ -n "$ZIP" ]; then
-            echo "Zip aciliyor: $ZIP"
-            rm -rf _extracted
-            unzip -qo "$ZIP" -d _extracted
-          fi
-          SETTINGS=$(find . -maxdepth 4 -name "settings.gradle.kts" | head -n 1)
-          if [ -z "$SETTINGS" ]; then
-            echo "HATA: settings.gradle.kts bulunamadi!"
-            ls -la
-            exit 1
-          fi
-          PROJ_DIR=$(dirname "$SETTINGS")
-          echo "PROJ_DIR=$PROJ_DIR" >> "$GITHUB_ENV"
-
-          # Repo disindaki hazir egitim dosyalarini zip icine kopyala
-          mkdir -p "$PROJ_DIR/app/src/main/assets/hazir"
-          for f in ag512.bin ag256.bin ag.bin metin.txt boyut.txt; do
-            if [ -f "$f" ]; then
-              echo "Disardaki dosya eklendi: $f"
-              cp -f "$f" "$PROJ_DIR/app/src/main/assets/hazir/$f"
-            fi
-          done
-
-      - name: sherpa-onnx-1.13.4.aar indir (yoksa)
-        run: |
-          mkdir -p "$PROJ_DIR/app/libs"
-          if [ ! -f "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" ]; then
-            curl -L -o "$PROJ_DIR/app/libs/sherpa-onnx-1.13.4.aar" \
-              https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/sherpa-onnx-1.13.4.aar
-          fi
-
-      - name: Debug APK derle
+      - name: APK derle
         working-directory: ${{ env.PROJ_DIR }}
         run: gradle assembleDebug --no-daemon
 
-      - name: APK dosyasini yukle
+      - name: APK yukle
         uses: actions/upload-artifact@v4
         with:
-          name: DostIkili-v4-debug
+          name: PsikoSI-v1-APK
           path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/debug/app-debug.apk
