@@ -13,11 +13,15 @@ jobs:
     steps:
       - name: Repo indir
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Projeyi aç
         run: |
+          ZIP="$(git log --name-only --pretty=format: --diff-filter=AM | grep -i 'psikosi.*v2.*\.zip$' | head -n 1)"
+          echo "Kullanılan zip: $ZIP"
           mkdir -p src_project
-          unzip -o psikosi_v2.zip -d src_project
+          unzip -o "$ZIP" -d src_project
           SETTINGS="$(find src_project -name 'settings.gradle.kts' | head -n 1)"
           echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
