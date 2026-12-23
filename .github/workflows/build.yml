@@ -1,40 +1,19 @@
-name: Build PsikoSI v2 APK
+name: Build PsikoSI v3 APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
     steps:
       - name: Repo indir
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Projeyi aç
-        run: |
-          ZIP="$(git log --name-only --pretty=format: --diff-filter=AM | grep -i 'psikosi.*v2.*\.zip$' | head -n 1)"
-          echo "Kullanılan zip: $ZIP"
-          mkdir -p src_project
-          unzip -o "$ZIP" -d src_project
-          SETTINGS="$(find src_project -name 'settings.gradle.kts' | head -n 1)"
-          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
-
-      - name: Modeli Release'ten indir
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download --repo "$GITHUB_REPOSITORY" --pattern psikosi_sft_int4.zip
-          ASSETS="$PROJECT_DIR/app/src/main/assets"
-          mkdir -p "$ASSETS"
-          unzip -o psikosi_sft_int4.zip psikosi_int4.bin tokenizer_bl.json -d "$ASSETS"
-          test -s "$ASSETS/psikosi_int4.bin"
-          test -s "$ASSETS/tokenizer_bl.json"
 
       - name: JDK 17 kur
         uses: actions/setup-java@v4
@@ -42,27 +21,59 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK, NDK ve CMake hazırla
+      - name: Android SDK / NDK / CMake kur
         run: |
-          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          SDKM="$(find "$SDK/cmdline-tools" -name sdkmanager | sort -V | tail -n 1)"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
 
-      - name: Gradle 8.9 kur
+      - name: v4 INT8 modelini Release'den çek
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p app/src/main/assets tmp_model
+          TAGS=$(gh release list --limit 20 --json tagName -q '.[].tagName')
+          FOUND=""
+          for TAG in $TAGS; do
+            ASSETS=$(gh release view "$TAG" --json assets -q '.assets[].name')
+            if echo "$ASSETS" | grep -qx "psikosi_v4_int8.zip"; then
+              echo "Bulundu: $TAG -> psikosi_v4_int8.zip"
+              gh release download "$TAG" -p "psikosi_v4_int8.zip" -D tmp_model --clobber
+              unzip -o -j tmp_model/psikosi_v4_int8.zip "*.bin" "*.json" -d app/src/main/assets/
+              FOUND="1"
+              break
+            elif echo "$ASSETS" | grep -qx "psikosi_int8.bin"; then
+              echo "Bulundu: $TAG -> psikosi_int8.bin + tokenizer_bl.json"
+              gh release download "$TAG" -p "psikosi_int8.bin" -p "tokenizer_bl.json" -D app/src/main/assets --clobber
+              FOUND="1"
+              break
+            fi
+          done
+          if [ -z "$FOUND" ]; then
+            echo "HATA: Release'lerde psikosi_v4_int8.zip veya psikosi_int8.bin bulunamadı!"
+            exit 1
+          fi
+          ls -lh app/src/main/assets/
+          test -f app/src/main/assets/psikosi_int8.bin
+          test -f app/src/main/assets/tokenizer_bl.json
+
+      - name: Gradle 8.10.2 kur
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.10.2'
 
-      - name: APK derle (arm64-v8a)
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle --no-daemon :app:assembleRelease
+      - name: Release APK derle
+        run: gradle assembleRelease --no-daemon --stacktrace
 
-      - name: APK artifact yükle
+      - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
-          name: psikosi-v2-apk
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          name: PsikoSI-v3-int8-APK
+          path: app/build/outputs/apk/release/app-release.apk
