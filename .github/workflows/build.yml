@@ -15,6 +15,24 @@ jobs:
       - name: Repo indir
         uses: actions/checkout@v4
 
+      - name: Proje klasörünü bul (gerekirse zip aç)
+        run: |
+          if [ ! -f app/build.gradle.kts ] && [ -f psikosi_v3.zip ]; then
+            echo "psikosi_v3.zip bulundu, açılıyor..."
+            mkdir -p psikosi_proj
+            unzip -o psikosi_v3.zip -d psikosi_proj
+          fi
+          APP_GRADLE=$(find . -maxdepth 4 -path "*/app/build.gradle.kts" | head -n 1)
+          if [ -z "$APP_GRADLE" ]; then
+            echo "HATA: app/build.gradle.kts bulunamadı! Repo içeriği:"
+            find . -maxdepth 3
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "PROJ_DIR=$PROJ_DIR" | tee -a "$GITHUB_ENV"
+          echo "Proje klasörü: $PROJ_DIR"
+          ls -la "$PROJ_DIR"
+
       - name: JDK 17 kur
         uses: actions/setup-java@v4
         with:
@@ -38,7 +56,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p app/src/main/assets tmp_model
+          ASSETS_DIR="$PROJ_DIR/app/src/main/assets"
+          mkdir -p "$ASSETS_DIR" tmp_model
           TAGS=$(gh release list --limit 20 --json tagName -q '.[].tagName')
           FOUND=""
           for TAG in $TAGS; do
@@ -46,12 +65,12 @@ jobs:
             if echo "$ASSETS" | grep -qx "psikosi_v4_int8.zip"; then
               echo "Bulundu: $TAG -> psikosi_v4_int8.zip"
               gh release download "$TAG" -p "psikosi_v4_int8.zip" -D tmp_model --clobber
-              unzip -o -j tmp_model/psikosi_v4_int8.zip "*.bin" "*.json" -d app/src/main/assets/
+              unzip -o -j tmp_model/psikosi_v4_int8.zip "*.bin" "*.json" -d "$ASSETS_DIR/"
               FOUND="1"
               break
             elif echo "$ASSETS" | grep -qx "psikosi_int8.bin"; then
               echo "Bulundu: $TAG -> psikosi_int8.bin + tokenizer_bl.json"
-              gh release download "$TAG" -p "psikosi_int8.bin" -p "tokenizer_bl.json" -D app/src/main/assets --clobber
+              gh release download "$TAG" -p "psikosi_int8.bin" -p "tokenizer_bl.json" -D "$ASSETS_DIR" --clobber
               FOUND="1"
               break
             fi
@@ -60,9 +79,9 @@ jobs:
             echo "HATA: Release'lerde psikosi_v4_int8.zip veya psikosi_int8.bin bulunamadı!"
             exit 1
           fi
-          ls -lh app/src/main/assets/
-          test -f app/src/main/assets/psikosi_int8.bin
-          test -f app/src/main/assets/tokenizer_bl.json
+          ls -lh "$ASSETS_DIR/"
+          test -f "$ASSETS_DIR/psikosi_int8.bin"
+          test -f "$ASSETS_DIR/tokenizer_bl.json"
 
       - name: Gradle 8.10.2 kur
         uses: gradle/actions/setup-gradle@v4
@@ -70,10 +89,11 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Release APK derle
-        run: gradle assembleRelease --no-daemon --stacktrace
+        working-directory: ${{ env.PROJ_DIR }}
+        run: gradle assembleRelease --no-daemon
 
       - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
           name: PsikoSI-v3-int8-APK
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/release/app-release.apk
