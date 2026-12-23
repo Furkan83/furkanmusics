@@ -1,4 +1,4 @@
-name: Build PsikoSI v3.2 APK
+name: Build PsikoSI Prime APK
 
 on:
   workflow_dispatch:
@@ -18,7 +18,7 @@ jobs:
       - name: Proje klasörünü bul (gerekirse zip aç)
         run: |
           if [ ! -f app/build.gradle.kts ]; then
-            Z=$(ls -t psikosi_v3_2.zip psikosi_v3_1.zip psikosi_v3.zip 2>/dev/null | head -n 1 || true)
+            Z=$(ls -t psikosi_prime.zip psikosi_v3_2_guvenlik.zip psikosi_v3_2.zip psikosi_v3_1.zip psikosi_v3.zip 2>/dev/null | head -n 1 || true)
             if [ -n "$Z" ]; then
               echo "$Z bulundu, açılıyor..."
               mkdir -p psikosi_proj
@@ -98,5 +98,5 @@ jobs:
       - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
-          name: PsikoSI-v3-2-int8-APK
+          name: PsikoSI-Prime-APK
           path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/release/app-release.apk
