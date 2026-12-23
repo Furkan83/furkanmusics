@@ -17,10 +17,10 @@ jobs:
 
       - name: Proje klasörünü bul (gerekirse zip aç)
         run: |
-          if [ ! -f app/build.gradle.kts ] && [ -f psikosi_v3.zip ]; then
-            echo "psikosi_v3.zip bulundu, açılıyor..."
+          if [ ! -f app/build.gradle.kts ] && [ -f psikosi_v3_1.zip ]; then
+            echo "psikosi_v3_1.zip bulundu, açılıyor..."
             mkdir -p psikosi_proj
-            unzip -o psikosi_v3.zip -d psikosi_proj
+            unzip -o psikosi_v3_1.zip -d psikosi_proj
           fi
           APP_GRADLE=$(find . -maxdepth 4 -path "*/app/build.gradle.kts" | head -n 1)
           if [ -z "$APP_GRADLE" ]; then
