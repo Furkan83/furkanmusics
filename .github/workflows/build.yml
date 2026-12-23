@@ -1,0 +1,102 @@
+name: Build PsikoSI v3.2 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repo indir
+        uses: actions/checkout@v4
+
+      - name: Proje klasörünü bul (gerekirse zip aç)
+        run: |
+          if [ ! -f app/build.gradle.kts ]; then
+            Z=$(ls -t psikosi_v3_2.zip psikosi_v3_1.zip psikosi_v3.zip 2>/dev/null | head -n 1 || true)
+            if [ -n "$Z" ]; then
+              echo "$Z bulundu, açılıyor..."
+              mkdir -p psikosi_proj
+              unzip -o "$Z" -d psikosi_proj
+            fi
+          fi
+          APP_GRADLE=$(find . -maxdepth 4 -path "*/app/build.gradle.kts" | head -n 1)
+          if [ -z "$APP_GRADLE" ]; then
+            echo "HATA: app/build.gradle.kts bulunamadı!"
+            find . -maxdepth 3
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$(dirname "$APP_GRADLE")")
+          echo "PROJ_DIR=$PROJ_DIR" | tee -a "$GITHUB_ENV"
+          echo "Proje klasörü: $PROJ_DIR"
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK / NDK / CMake kur
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: En yeni INT8 modelini Release'den çek
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ASSETS_DIR="$PROJ_DIR/app/src/main/assets"
+          mkdir -p "$ASSETS_DIR" tmp_model
+          TAGS=$(gh release list --limit 20 --json tagName -q '.[].tagName')
+          FOUND=""
+          for TAG in $TAGS; do
+            ASSETS=$(gh release view "$TAG" --json assets -q '.assets[].name')
+            ZIP_MATCH=$(echo "$ASSETS" | grep -iE 'int8.*\.zip$' | head -n 1 || true)
+            if [ -n "$ZIP_MATCH" ]; then
+              echo "Bulundu: $TAG -> $ZIP_MATCH"
+              gh release download "$TAG" -p "$ZIP_MATCH" -D tmp_model --clobber
+              unzip -o -j "tmp_model/$ZIP_MATCH" "*.bin" "*.json" -d "$ASSETS_DIR/"
+              FOUND="1"
+              break
+            elif echo "$ASSETS" | grep -qx "psikosi_int8.bin"; then
+              echo "Bulundu: $TAG -> psikosi_int8.bin + tokenizer_bl.json"
+              gh release download "$TAG" -p "psikosi_int8.bin" -p "tokenizer_bl.json" -D "$ASSETS_DIR" --clobber
+              FOUND="1"
+              break
+            fi
+          done
+          if [ -z "$FOUND" ]; then
+            echo "HATA: Release'lerde INT8 zip veya psikosi_int8.bin bulunamadı!"
+            exit 1
+          fi
+          ls -lh "$ASSETS_DIR/"
+          test -f "$ASSETS_DIR/psikosi_int8.bin"
+          test -f "$ASSETS_DIR/tokenizer_bl.json"
+
+      - name: Gradle 8.10.2 kur
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Release APK derle
+        working-directory: ${{ env.PROJ_DIR }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: APK yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: PsikoSI-v3-2-int8-APK
+          path: ${{ env.PROJ_DIR }}/app/build/outputs/apk/release/app-release.apk
