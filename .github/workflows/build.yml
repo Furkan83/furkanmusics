@@ -12,6 +12,20 @@ jobs:
       - name: Repo indir
         uses: actions/checkout@v4
 
+      - name: Zip varsa otomatik ac
+        run: |
+          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
+            ZIP=$(ls *.zip 2>/dev/null | head -n 1)
+            if [ -n "$ZIP" ]; then
+              echo "Aciliyor: $ZIP"
+              unzip -o "$ZIP" -d .
+            else
+              echo "Ne settings.gradle.kts ne de zip bulundu!"
+              exit 1
+            fi
+          fi
+          ls -la
+
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
