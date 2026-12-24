@@ -24,6 +24,7 @@ jobs:
               exit 1
             fi
           fi
+          sed -i "s/TetaSI'nin/TetaSI\\\\'nin/g" app/src/main/res/values/strings.xml
           ls -la
 
       - name: Java 17 kur
