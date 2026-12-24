@@ -1,48 +1,38 @@
-name: Build TetaSI APK
+
+name: Android APK
 
 on:
-  push:
-    branches: [ main, master ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Repo indir
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Zip varsa otomatik ac
-        run: |
-          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
-            ZIP=$(ls *.zip 2>/dev/null | head -n 1)
-            if [ -n "$ZIP" ]; then
-              echo "Aciliyor: $ZIP"
-              unzip -o "$ZIP" -d .
-            else
-              echo "Ne settings.gradle.kts ne de zip bulundu!"
-              exit 1
-            fi
-          fi
-          sed -i "s/TetaSI'nin/TetaSI\\\\'nin/g" app/src/main/res/values/strings.xml
-          ls -la
-
-      - name: Java 17 kur
+      - name: Set up JDK
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: "17"
 
-      - name: Gradle 8.7 kur
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
 
-      - name: Debug APK derle
-        run: gradle assembleDebug --no-daemon
+      - name: Build APK
+        run: gradle assembleDebug
 
-      - name: APK yukle
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: TetaSI-debug-apk
+          name: DevaChessHelper-debug
           path: app/build/outputs/apk/debug/app-debug.apk
