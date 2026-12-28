@@ -46,7 +46,7 @@ jobs:
         with:
           node-version: 20
       - name: Zip'i aç
-        run: unzip -o yks.zip -d app
+        run: 7z x yks.zip -oapp -y
       - name: Masaüstü kabuğunu hazırla
         run: |
           mkdir -p pc
@@ -55,7 +55,7 @@ jobs:
           const { app, BrowserWindow } = require('electron');
           const path = require('path');
           app.whenReady().then(() => {
-            const w = new BrowserWindow({ width: 700, height: 900, autoHideMenuBar: true });
+            const w = new BrowserWindow({ width: 1200, height: 800, autoHideMenuBar: true });
             w.loadFile(path.join(__dirname, 'www', 'index.html'));
           });
           app.on('window-all-closed', () => app.quit());
@@ -68,7 +68,7 @@ jobs:
             "devDependencies": { "electron": "33.2.0", "electron-builder": "25.1.8" },
             "build": {
               "appId": "com.yks.hellyeah",
-              "productName": "YKS",
+              "productName": "Umut",
               "files": ["main.js", "www/**"],
               "win": { "target": "portable" }
             }
