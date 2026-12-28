@@ -70,7 +70,7 @@ jobs:
               "appId": "com.yks.hellyeah",
               "productName": "Umut",
               "files": ["main.js", "www/**"],
-              "win": { "target": "portable" }
+              "win": { "target": "portable", "icon": "www/icon.png" }
             }
           }
           JSON
